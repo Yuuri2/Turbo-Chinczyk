@@ -1,13 +1,14 @@
 package com.turbochinczyk.backend.Tokens;
 
 import com.turbochinczyk.backend.Board;
+import com.turbochinczyk.backend.Game;
 
 public class Player extends Token{
-    private final Color color;
+    private final Game.Turn color;
     private final Board board;
     public final int id;
 
-    public Player(Color color, Board board, int id){
+    public Player(Game.Turn color, Board board, int id){
         this.color = color;
         this.board = board;
         this.id = id;
@@ -28,14 +29,8 @@ public class Player extends Token{
         board.changeBoardToken(pos, this);
     }
 
-    public Color getColor(){
+    public Game.Turn getColor(){
         return this.color;
     }
 
-    public enum Color{
-        Yellow,
-        Blue,
-        Red,
-        Green
-    }
 }

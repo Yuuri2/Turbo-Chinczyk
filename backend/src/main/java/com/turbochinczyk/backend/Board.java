@@ -1,7 +1,6 @@
 package com.turbochinczyk.backend;
 import com.turbochinczyk.backend.Tokens.EmptySpace;
 import com.turbochinczyk.backend.Tokens.Player;
-import com.turbochinczyk.backend.Tokens.Player.Color;
 import com.turbochinczyk.backend.Tokens.Token;
 
 public class Board {
@@ -125,6 +124,12 @@ public class Board {
         }
     }
 
+
+    public void moveToken(int steps, Game.Turn turn, boolean newPawn){
+
+        
+    }
+
     public int getTokenPos(Token token){
         if (token instanceof Player player){
             for(int i=0; i < boardSpaces.length;i++){
@@ -149,14 +154,14 @@ public class Board {
             this.boardSpaces[i] = new EmptySpace();
         }
         
-        loadPlayer(Color.Blue, blueBase, blueToSpawn);
-        loadPlayer(Color.Yellow, yellowBase, yellowToSpawn);
-        loadPlayer(Color.Green, greenBase, greenToSpawn);
-        loadPlayer(Color.Red, redBase, redToSpawn);
+        loadPlayer(Game.Turn.Blue, blueBase, blueToSpawn);
+        loadPlayer(Game.Turn.Yellow, yellowBase, yellowToSpawn);
+        loadPlayer(Game.Turn.Green, greenBase, greenToSpawn);
+        loadPlayer(Game.Turn.Red, redBase, redToSpawn);
 
     }
-
-    private void loadPlayer(Color color, Token[] baseList, Token[] respawnList){
+    //muszę zrobić rework klasy Player
+    private void loadPlayer(Game.Turn color, Token[] baseList, Token[] respawnList){
         for(int i=0; i < 5; i++){
             respawnList[i] = new Player(color, this, i);
             baseList[i] = new EmptySpace();

@@ -1,7 +1,6 @@
 package com.turbochinczyk.backend;
 
 public class Game {
-    // private Board board = new Board();
 
     public enum Turn {
         Red,
@@ -31,18 +30,46 @@ public class Game {
         return (int) (Math.random() * 6)+1;
     }
 
-    private void chooseStartPlayer(){
-        this.turn = Turn.random();
+    public void handleRoll(int dice){
+
+
+        if(dice == 6){
+            System.out.println("Rolled a 6! You get another turn.");
+            handleRoll(rollDice());
+        } else {
+            nextTurn();
+        }
     }
 
+    private void chooseStartPlayer(){
+        this.turn = Game.Turn.random();
+    }
+    private Board board;
+
     public Game(){
+        this.board = new Board();
         chooseStartPlayer();
     }
 
-    public static void main(String[] args){
+    public static Game initializeGame(){
         Game game = new Game();
         game.chooseStartPlayer();
+        return game;
+    }
+
+    public void playerTurnSequence(){
+        System.out.println("Current turn: " + this.turn);
+        int dice = rollDice();
+        System.out.println("Rolled dice: " + dice);
+
+        handleRoll(dice);
+    }
+
+    public static void main(String[] args){
+        Game game = initializeGame();
         System.out.println(game.turn);
+        int dice = rollDice();
+        System.out.println(dice);
         game.nextTurn();
         System.out.println(game.turn);
     }
