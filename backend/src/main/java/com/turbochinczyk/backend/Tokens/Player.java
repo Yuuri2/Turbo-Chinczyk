@@ -1,17 +1,22 @@
 package com.turbochinczyk.backend.Tokens;
-
 import com.turbochinczyk.backend.Board;
 import com.turbochinczyk.backend.Game;
 
 public class Player extends Token{
     private final Game.Turn color;
     private final Board board;
-    public final int id;
+    public final int spawnTileId;
+    public int piecesToSpawn;
+    public int piecesInBase;
 
-    public Player(Game.Turn color, Board board, int id){
+    public Player(Game.Turn color, Board board, int spawnTileId){
         this.color = color;
         this.board = board;
-        this.id = id;
+        this.spawnTileId = spawnTileId;
+        for(int i=0; i < 5; i++){
+            this.piecesToSpawn = 5;
+            this.piecesInBase = 0;
+        }
     }
     //teleportacja gracza jak przy spawnie
     public void go(int i){

@@ -19,7 +19,7 @@ public class Game {
         }
 
     }
-    
+    private Board board;
     private Turn turn;
 
     public void nextTurn(){
@@ -31,7 +31,8 @@ public class Game {
     }
 
     public void handleRoll(int dice){
-
+        //bolean w tej funkcji jako flaga czy gracz chce wystawić nowego pionka czy ruszyć już wystawionego.
+        board.handlePlayerAction(dice, this.turn, false);
 
         if(dice == 6){
             System.out.println("Rolled a 6! You get another turn.");
@@ -44,7 +45,7 @@ public class Game {
     private void chooseStartPlayer(){
         this.turn = Game.Turn.random();
     }
-    private Board board;
+    
 
     public Game(){
         this.board = new Board();
@@ -68,8 +69,7 @@ public class Game {
     public static void main(String[] args){
         Game game = initializeGame();
         System.out.println(game.turn);
-        int dice = rollDice();
-        System.out.println(dice);
+        System.out.println(rollDice());
         game.nextTurn();
         System.out.println(game.turn);
     }
