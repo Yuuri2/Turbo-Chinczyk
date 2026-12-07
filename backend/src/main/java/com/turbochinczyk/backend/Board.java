@@ -1,180 +1,144 @@
 package com.turbochinczyk.backend;
+
 import com.turbochinczyk.backend.Tokens.EmptySpace;
 import com.turbochinczyk.backend.Tokens.Player;
 import com.turbochinczyk.backend.Tokens.Token;
 
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+
 public class Board {
-    //Wszystkie ważne miejsca na planszy są przechowywane w ciągu. Ułatwi to prouszanie po planszy bo player.move(5) przesunie
-    // pionek w tablicy o 5
-    private Token[] boardSpaces;
+    public static final int TRACK_SIZE = 52;
+    public static final int PAWNS_PER_PLAYER = 4;
 
-    private Player bluePlayer;
-    private Player yellowPlayer;
-    private Player greenPlayer;
-    private Player redPlayer;
+    private final Token[] boardSpaces = new Token[TRACK_SIZE];
+    private final EnumMap<Game.Turn, List<Player>> pawnsByColor =
+            new EnumMap<>(Game.Turn.class);
+    private final int[][] pawnPositions = new int[Game.Turn.values().length][PAWNS_PER_PLAYER];
 
-    private enum specialTiles{
-        BlueSpawn(0),
-        YellowSpawn(13),
-        GreenSpawn(26),
-        RedSpawn(39),
+    public Board() {
+        initializeBoard();
+    }
 
-        BackToBlue(5),
-        BackToYellow(18),
-        BackToGreen(31),
-        BackToRed(44),
+    public Token getBoardToken(int index) {
+        checkTrackIndex(index);
+        return boardSpaces[index];
+    }
 
-        JumpBTY(3),
-        JumpYTY(8),
-        JumpYTG(16),
-        JumpGTG(21),
-        JumpGTR(29),
-        JumpRTR(34),
-        JumpRTB(42),
-        JumpBTB(47);
+    public int getPawnPosition(Game.Turn color, int pawnIndex) {
+        checkPawnIndex(pawnIndex);
+        return pawnPositions[color.ordinal()][pawnIndex];
+    }
 
-
-        private final int index;
-        specialTiles(int index){
-            this.index = index;
+    public List<Integer> getPawnPositions(Game.Turn color) {
+        List<Integer> positions = new ArrayList<>(PAWNS_PER_PLAYER);
+        for (int pawnIndex = 0; pawnIndex < PAWNS_PER_PLAYER; pawnIndex++) {
+            positions.add(getPawnPosition(color, pawnIndex));
         }
-        public int getIndex(){
-            return this.index;
+        return List.copyOf(positions);
+    }
+
+    List<Integer> getAvailablePawnIndexes(Game.Turn color, int steps) {
+        if (steps < 1 || steps > 6) {
+            throw new IllegalArgumentException("Dice roll must be between 1 and 6");
         }
-        public static specialTiles getByIndex(int index){
-            for(specialTiles tile : specialTiles.values()){
-                if(tile.getIndex() == index){
-                    return tile;
+
+        List<Integer> available = new ArrayList<>();
+        for (int pawnIndex = 0; pawnIndex < PAWNS_PER_PLAYER; pawnIndex++) {
+            int position = getPawnPosition(color, pawnIndex);
+            if (position == -1) {
+                if (steps == 6 && canOccupy(startPosition(color), color)) {
+                    available.add(pawnIndex);
                 }
-            }
-            return null;
-        }
-    }
-
-    //
-    //BOARD OPERATIONS
-    //
-    public Board(){
-        initalizeBoard();
-    }
-
-    public Token getBoardToken(int i){
-        return this.boardSpaces[i];
-    }
-
-    //Sprawdza czy na danym polu jest specjalna akcja i wykonuje ją jeśli tak. W przeciwnym wypadku ustawia nowy token na planszy w miejscu indeksu i.
-    public void changeBoardToken(int i, Token newToken){
-        if(isDestinationSpecial(i, (Player) newToken)){
-            handleSpecialTile(specialTiles.getByIndex(i), (Player) newToken);
-        }
-        else{
-            this.boardSpaces[i] = newToken;
-        }
-    }
-
-    //Zarządza specjalnymi polami na planszy.
-    public boolean isDestinationSpecial(int i, Player player){
-        specialTiles tile = specialTiles.getByIndex(i);
-        return tile != null;
-    }
-
-    // Obsługuje specjalne pola na planszy.
-    private void handleSpecialTile(specialTiles tile, Player player){
-        switch(tile){
-            case BackToBlue:
-                player.go(specialTiles.BlueSpawn.getIndex());
-                break;
-            case BackToYellow:
-                player.go(specialTiles.YellowSpawn.getIndex());
-                break;
-            case BackToGreen:
-                player.go(specialTiles.GreenSpawn.getIndex());
-                break;
-            case BackToRed:
-                player.go(specialTiles.RedSpawn.getIndex());
-                break;
-            case JumpBTY:
-                player.go(specialTiles.JumpYTY.getIndex());
-                break;
-            case JumpYTY:
-                player.go(specialTiles.JumpYTG.getIndex());
-                break;
-            case JumpYTG:
-                player.go(specialTiles.JumpGTG.getIndex());
-                break;
-            case JumpGTG:
-                player.go(specialTiles.JumpGTR.getIndex());
-                break;
-            case JumpGTR:
-                player.go(specialTiles.JumpRTR.getIndex());
-                break;
-            case JumpRTR:
-                player.go(specialTiles.JumpRTB.getIndex());
-                break;
-            case JumpRTB:
-                player.go(specialTiles.JumpBTB.getIndex());
-                break;
-            case JumpBTB:
-                player.go(specialTiles.JumpBTY.getIndex());
-                break;
-            // Baza jest specjalnym polem, ale nie ma żadnej akcji z nim związanej. Ten default ma to łapać.
-            default:
-                player.go(tile.getIndex());
-                break;
-        }
-    }
-
-
-
-    public void handlePlayerAction(int steps, Game.Turn turn, boolean newPawn){
-        if(newPawn){
-            //jeszcze tego nie wymyśliłem do końca xd
-            if(getPlayerByColor(turn).piecesToSpawn > 0){
-                getPlayerByColor(turn).piecesToSpawn--;
-                boardSpaces[getPlayerByColor(turn).spawnTileId] = new EmptySpace();
-            }
-        } else {
-            getPlayerByColor(turn).move(steps);
-        }
-    }
-
-    private Player getPlayerByColor(Game.Turn color){
-        switch(color){
-            case Blue:
-                return bluePlayer;
-            case Yellow:
-                return yellowPlayer;
-            case Green:
-                return greenPlayer;
-            case Red:
-                return redPlayer;
-            default:
-                throw new IllegalArgumentException("Unknown player color: " + color);
-        }
-    }
-
-    public int getTokenPos(Token token){
-        for(int i=0; i < boardSpaces.length;i++){
-            if(token == boardSpaces[i]){
-                return i;
+            } else if (canOccupy((position + steps) % TRACK_SIZE, color)) {
+                available.add(pawnIndex);
             }
         }
-        
-        return -1;
+        return List.copyOf(available);
     }
 
-    private void initalizeBoard(){
-        for(int i=0; i<52;i++){
-            this.boardSpaces[i] = new EmptySpace();
+    void deployPawn(Game.Turn color, int pawnIndex) {
+        checkPawnIndex(pawnIndex);
+        if (getPawnPosition(color, pawnIndex) != -1) {
+            throw new IllegalStateException("Pawn is already on the board");
         }
-        bluePlayer = new Player(Game.Turn.Blue, this, 0);
-        yellowPlayer = new Player(Game.Turn.Yellow, this, 1);
-        greenPlayer = new Player(Game.Turn.Green, this, 2);
-        redPlayer = new Player(Game.Turn.Red, this, 3);
+        int startPosition = startPosition(color);
+        if (!canOccupy(startPosition, color)) {
+            throw new IllegalStateException("Your pawn already occupies the starting space");
+        }
 
+        occupy(color, pawnIndex, startPosition);
     }
 
-    private void showBoard(){
-        //Print planszy
+    void movePawn(Game.Turn color, int pawnIndex, int steps) {
+        checkPawnIndex(pawnIndex);
+        if (steps < 1 || steps > 6) {
+            throw new IllegalArgumentException("Dice roll must be between 1 and 6");
+        }
+
+        int position = getPawnPosition(color, pawnIndex);
+        if (position == -1) {
+            throw new IllegalStateException("Pawn must be deployed before it can move");
+        }
+        int destination = (position + steps) % TRACK_SIZE;
+        if (!canOccupy(destination, color)) {
+            throw new IllegalStateException("Your pawn already occupies the destination");
+        }
+
+        boardSpaces[position] = new EmptySpace();
+        pawnPositions[color.ordinal()][pawnIndex] = -1;
+        occupy(color, pawnIndex, destination);
+    }
+
+    private void occupy(Game.Turn color, int pawnIndex, int destination) {
+        Token destinationToken = boardSpaces[destination];
+        if (destinationToken instanceof Player capturedPawn) {
+            pawnPositions[capturedPawn.getColor().ordinal()][capturedPawn.getPawnIndex()] = -1;
+        }
+
+        Player pawn = pawnsByColor.get(color).get(pawnIndex);
+        boardSpaces[destination] = pawn;
+        pawnPositions[color.ordinal()][pawnIndex] = destination;
+    }
+
+    private boolean canOccupy(int position, Game.Turn color) {
+        Token token = boardSpaces[position];
+        return !(token instanceof Player pawn && pawn.getColor() == color);
+    }
+
+    private static int startPosition(Game.Turn color) {
+        return switch (color) {
+            case Blue -> 0;
+            case Yellow -> 13;
+            case Green -> 26;
+            case Red -> 39;
+        };
+    }
+
+    private void initializeBoard() {
+        for (int index = 0; index < TRACK_SIZE; index++) {
+            boardSpaces[index] = new EmptySpace();
+        }
+        for (Game.Turn color : Game.Turn.values()) {
+            List<Player> pawns = new ArrayList<>(PAWNS_PER_PLAYER);
+            for (int pawnIndex = 0; pawnIndex < PAWNS_PER_PLAYER; pawnIndex++) {
+                pawns.add(new Player(color, pawnIndex));
+                pawnPositions[color.ordinal()][pawnIndex] = -1;
+            }
+            pawnsByColor.put(color, List.copyOf(pawns));
+        }
+    }
+
+    private static void checkTrackIndex(int index) {
+        if (index < 0 || index >= TRACK_SIZE) {
+            throw new IndexOutOfBoundsException("Track position must be between 0 and 51");
+        }
+    }
+
+    private static void checkPawnIndex(int pawnIndex) {
+        if (pawnIndex < 0 || pawnIndex >= PAWNS_PER_PLAYER) {
+            throw new IndexOutOfBoundsException("Pawn index must be between 0 and 3");
+        }
     }
 }
