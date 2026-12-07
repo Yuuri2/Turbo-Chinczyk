@@ -107,3 +107,5 @@ Gracz może przeznaczyć kredyty na zakupy na początku swojej tury w Fazie Zaku
   - *Maksymalizację pokonanego dystansu*
 
 ---
+
+:3
