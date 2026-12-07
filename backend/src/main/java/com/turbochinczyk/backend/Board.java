@@ -48,10 +48,11 @@ public class Board {
         for (int pawnIndex = 0; pawnIndex < PAWNS_PER_PLAYER; pawnIndex++) {
             int position = getPawnPosition(color, pawnIndex);
             if (position == -1) {
-                if (steps == 6 && canOccupy(startPosition(color), color)) {
+                if (steps == 6 && canOccupy(startPosition(color), color, -1)) {
                     available.add(pawnIndex);
                 }
-            } else if (canOccupy((position + steps) % TRACK_SIZE, color)) {
+            } else if (canOccupy(
+                    resolveDestination((position + steps) % TRACK_SIZE), color, pawnIndex)) {
                 available.add(pawnIndex);
             }
         }
@@ -64,7 +65,7 @@ public class Board {
             throw new IllegalStateException("Pawn is already on the board");
         }
         int startPosition = startPosition(color);
-        if (!canOccupy(startPosition, color)) {
+        if (!canOccupy(startPosition, color, -1)) {
             throw new IllegalStateException("Your pawn already occupies the starting space");
         }
 
@@ -81,8 +82,8 @@ public class Board {
         if (position == -1) {
             throw new IllegalStateException("Pawn must be deployed before it can move");
         }
-        int destination = (position + steps) % TRACK_SIZE;
-        if (!canOccupy(destination, color)) {
+        int destination = resolveDestination((position + steps) % TRACK_SIZE);
+        if (!canOccupy(destination, color, pawnIndex)) {
             throw new IllegalStateException("Your pawn already occupies the destination");
         }
 
@@ -102,9 +103,11 @@ public class Board {
         pawnPositions[color.ordinal()][pawnIndex] = destination;
     }
 
-    private boolean canOccupy(int position, Game.Turn color) {
+    private boolean canOccupy(int position, Game.Turn color, int movingPawnIndex) {
         Token token = boardSpaces[position];
-        return !(token instanceof Player pawn && pawn.getColor() == color);
+        return !(token instanceof Player pawn
+                && pawn.getColor() == color
+                && pawn.getPawnIndex() != movingPawnIndex);
     }
 
     private static int startPosition(Game.Turn color) {
@@ -113,6 +116,24 @@ public class Board {
             case Yellow -> 13;
             case Green -> 26;
             case Red -> 39;
+        };
+    }
+
+    private static int resolveDestination(int position) {
+        return switch (position) {
+            case 5 -> 0;
+            case 18 -> 13;
+            case 31 -> 26;
+            case 44 -> 39;
+            case 3 -> 8;
+            case 8 -> 16;
+            case 16 -> 21;
+            case 21 -> 29;
+            case 29 -> 34;
+            case 34 -> 42;
+            case 42 -> 47;
+            case 47 -> 3;
+            default -> position;
         };
     }
 
