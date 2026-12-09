@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
@@ -29,14 +30,24 @@ public class LobbyConnectionManager {
         this.objectMapper = objectMapper;
     }
 
-    public void register(int lobbyId, int userId, WebSocketSession session) {
+    /** Registers the session and returns the thread-safe wrapper to use for direct sends. */
+    public WebSocketSession register(int lobbyId, int userId, WebSocketSession session) {
         if (session == null) {
             throw new IllegalArgumentException("WebSocket session must not be null");
         }
 
+        WebSocketSession safeSession = threadSafe(session);
         connections
                 .computeIfAbsent(lobbyId, ignored -> new ConcurrentHashMap<>())
-                .put(userId, session);
+                .put(userId, safeSession);
+        return safeSession;
+    }
+
+    /** Tomcat forbids concurrent sends on one session (timer thread + request threads). */
+    private static WebSocketSession threadSafe(WebSocketSession session) {
+        return session instanceof ConcurrentWebSocketSessionDecorator
+                ? session
+                : new ConcurrentWebSocketSessionDecorator(session, 10_000, 512 * 1024);
     }
 
     public boolean disconnect(int lobbyId, int userId, String sessionId) {
@@ -149,7 +160,7 @@ public class LobbyConnectionManager {
         }
     }
 
-    private void send(WebSocketSession session, LobbyMessage message)
+    public void send(WebSocketSession session, LobbyMessage message)
             throws IOException {
         if (session.isOpen()) {
             session.sendMessage(new TextMessage(

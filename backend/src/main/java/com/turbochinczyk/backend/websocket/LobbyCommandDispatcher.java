@@ -1,12 +1,15 @@
 package com.turbochinczyk.backend.websocket;
 
 import com.turbochinczyk.backend.Lobby;
+import com.turbochinczyk.backend.game.GameService;
 import com.turbochinczyk.backend.lobby.LobbyService;
 import com.turbochinczyk.backend.message.LobbyMessage;
 import com.turbochinczyk.backend.message.CommandAcknowledgedMessage;
 import com.turbochinczyk.backend.message.CommandRejectedMessage;
 import com.turbochinczyk.backend.message.LobbySnapshotMessage;
+import com.turbochinczyk.backend.message.PlayPawnCommand;
 import com.turbochinczyk.backend.message.PlayerReadyMessage;
+import com.turbochinczyk.backend.message.RollDiceCommand;
 import com.turbochinczyk.backend.message.SetReadyCommand;
 import com.turbochinczyk.backend.message.StartGameCommand;
 import org.springframework.stereotype.Component;
@@ -15,12 +18,15 @@ import org.springframework.stereotype.Component;
 public class LobbyCommandDispatcher {
     private final LobbyService lobbyService;
     private final LobbyConnectionManager connectionManager;
+    private final GameService gameService;
 
     public LobbyCommandDispatcher(
             LobbyService lobbyService,
-            LobbyConnectionManager connectionManager) {
+            LobbyConnectionManager connectionManager,
+            GameService gameService) {
         this.lobbyService = lobbyService;
         this.connectionManager = connectionManager;
+        this.gameService = gameService;
     }
 
     public void dispatch(
@@ -64,6 +70,7 @@ public class LobbyCommandDispatcher {
                         new LobbySnapshotMessage(
                                 lobby.snapshot(
                                         connectionManager.connectedUserIds(lobbyId))));
+                gameService.publish(lobby);
                 acknowledge(lobbyId, userId, command.requestId(), "START_GAME");
             } catch (IllegalStateException exception) {
                 reject(
@@ -74,6 +81,18 @@ public class LobbyCommandDispatcher {
                         CommandErrorCodes.LOBBY_RULE_VIOLATION,
                         exception.getMessage());
             }
+            return;
+        }
+
+        if (message instanceof RollDiceCommand command) {
+            runGameCommand(lobbyId, userId, command.requestId(), "ROLL_DICE",
+                    () -> gameService.rollDice(lobby, userId));
+            return;
+        }
+
+        if (message instanceof PlayPawnCommand command) {
+            runGameCommand(lobbyId, userId, command.requestId(), "PLAY_PAWN",
+                    () -> gameService.playPawn(lobby, userId, command.pawnIndex()));
             return;
         }
 
@@ -91,6 +110,25 @@ public class LobbyCommandDispatcher {
             int userId,
             CommandRejectedMessage rejection) throws java.io.IOException {
         connectionManager.sendTo(lobbyId, userId, rejection);
+    }
+
+    private void runGameCommand(
+            int lobbyId,
+            int userId,
+            String requestId,
+            String command,
+            Runnable action) throws java.io.IOException {
+        try {
+            action.run();
+            acknowledge(lobbyId, userId, requestId, command);
+        } catch (Lobby.NotYourTurnException exception) {
+            reject(lobbyId, userId, requestId, command,
+                    CommandErrorCodes.NOT_YOUR_TURN, exception.getMessage());
+        } catch (IllegalStateException | IllegalArgumentException
+                 | IndexOutOfBoundsException exception) {
+            reject(lobbyId, userId, requestId, command,
+                    CommandErrorCodes.GAME_RULE_VIOLATION, exception.getMessage());
+        }
     }
 
     private void acknowledge(

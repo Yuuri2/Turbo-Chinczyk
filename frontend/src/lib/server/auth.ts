@@ -14,6 +14,8 @@ const validateSessionQuery = `
     where t.sessionid = $1 and t.expiry > NOW()
 `;
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const maxCookieAge = 60*60*24*7; // 7 dni
 
 interface SessionUser {
@@ -28,7 +30,7 @@ export async function createSessionForId(userId: number): Promise<string> {
 }
 
 export async function validateSession(sessionId: string | undefined): Promise<SessionUser | null> {
-    if(!sessionId) return null;
+    if(!sessionId || !UUID_PATTERN.test(sessionId)) return null;
 
     const res = await pool.query(validateSessionQuery, [sessionId]);
 

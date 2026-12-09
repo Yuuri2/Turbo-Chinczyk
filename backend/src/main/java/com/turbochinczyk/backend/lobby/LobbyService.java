@@ -90,12 +90,6 @@ public class LobbyService {
         return lobby.snapshot();
     }
 
-    public Lobby.LobbySnapshot finishGame(int lobbyId, int userId) {
-        Lobby lobby = getLobby(lobbyId);
-        lobby.finishGame(userId);
-        return lobby.snapshot();
-    }
-
     public static class LobbyNotFoundException extends RuntimeException {
     }
 

@@ -1,21 +1,37 @@
 package com.turbochinczyk.backend;
 
 import com.turbochinczyk.backend.Tokens.EmptySpace;
-import com.turbochinczyk.backend.Tokens.Player;
+import com.turbochinczyk.backend.Tokens.Pawn;
 import com.turbochinczyk.backend.Tokens.Token;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 
+/**
+ * Board state. Every pawn is tracked by its <em>progress</em> counted from its
+ * colour's starting space:
+ * <ul>
+ *     <li>{@value #IN_BASE} – waiting in the base (not deployed),</li>
+ *     <li>0..{@value #LAST_TRACK_PROGRESS} – on the shared track,</li>
+ *     <li>{@value #HOME_START}..{@value #FINAL_PROGRESS} – in the colour's home stretch.</li>
+ * </ul>
+ * A pawn enters home after a full lap and must land exactly (it cannot overshoot
+ * {@value #FINAL_PROGRESS}). Pawns in home cannot be captured.
+ */
 public class Board {
     public static final int TRACK_SIZE = 52;
     public static final int PAWNS_PER_PLAYER = 4;
+    public static final int HOME_SIZE = 4;
+    public static final int IN_BASE = -1;
+    public static final int LAST_TRACK_PROGRESS = TRACK_SIZE - 1;
+    public static final int HOME_START = TRACK_SIZE;
+    public static final int FINAL_PROGRESS = HOME_START + HOME_SIZE - 1;
 
     private final Token[] boardSpaces = new Token[TRACK_SIZE];
-    private final EnumMap<Game.Turn, List<Player>> pawnsByColor =
+    private final EnumMap<Game.Turn, List<Pawn>> pawnsByColor =
             new EnumMap<>(Game.Turn.class);
-    private final int[][] pawnPositions = new int[Game.Turn.values().length][PAWNS_PER_PLAYER];
+    private final int[][] pawnProgress = new int[Game.Turn.values().length][PAWNS_PER_PLAYER];
 
     public Board() {
         initializeBoard();
@@ -26,9 +42,16 @@ public class Board {
         return boardSpaces[index];
     }
 
-    public int getPawnPosition(Game.Turn color, int pawnIndex) {
+    /** Progress of the pawn: {@link #IN_BASE}, track progress or home progress. */
+    public int getPawnProgress(Game.Turn color, int pawnIndex) {
         checkPawnIndex(pawnIndex);
-        return pawnPositions[color.ordinal()][pawnIndex];
+        return pawnProgress[color.ordinal()][pawnIndex];
+    }
+
+    /** Track index (0..51) of the pawn, or -1 when it is in the base or in home. */
+    public int getPawnPosition(Game.Turn color, int pawnIndex) {
+        int progress = getPawnProgress(color, pawnIndex);
+        return isOnTrack(progress) ? trackIndex(color, progress) : -1;
     }
 
     public List<Integer> getPawnPositions(Game.Turn color) {
@@ -39,20 +62,51 @@ public class Board {
         return List.copyOf(positions);
     }
 
-    List<Integer> getAvailablePawnIndexes(Game.Turn color, int steps) {
-        if (steps < 1 || steps > 6) {
-            throw new IllegalArgumentException("Dice roll must be between 1 and 6");
+    public List<Integer> getPawnProgresses(Game.Turn color) {
+        List<Integer> progresses = new ArrayList<>(PAWNS_PER_PLAYER);
+        for (int pawnIndex = 0; pawnIndex < PAWNS_PER_PLAYER; pawnIndex++) {
+            progresses.add(getPawnProgress(color, pawnIndex));
         }
+        return List.copyOf(progresses);
+    }
+
+    public boolean isInHome(Game.Turn color, int pawnIndex) {
+        return getPawnProgress(color, pawnIndex) >= HOME_START;
+    }
+
+    /** All pawns of the colour reached home. */
+    public boolean isFinished(Game.Turn color) {
+        for (int pawnIndex = 0; pawnIndex < PAWNS_PER_PLAYER; pawnIndex++) {
+            if (!isInHome(color, pawnIndex)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public boolean hasPawnOnTrack(Game.Turn color) {
+        for (int pawnIndex = 0; pawnIndex < PAWNS_PER_PLAYER; pawnIndex++) {
+            if (isOnTrack(getPawnProgress(color, pawnIndex))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    List<Integer> getAvailablePawnIndexes(Game.Turn color, int steps) {
+        checkSteps(steps);
 
         List<Integer> available = new ArrayList<>();
         for (int pawnIndex = 0; pawnIndex < PAWNS_PER_PLAYER; pawnIndex++) {
-            int position = getPawnPosition(color, pawnIndex);
-            if (position == -1) {
-                if (steps == 6 && canOccupy(startPosition(color), color, -1)) {
+            int progress = getPawnProgress(color, pawnIndex);
+            if (progress == IN_BASE) {
+                if (steps == 6 && canOccupy(color, 0, -1)) {
                     available.add(pawnIndex);
                 }
-            } else if (canOccupy(
-                    resolveDestination((position + steps) % TRACK_SIZE), color, pawnIndex)) {
+                continue;
+            }
+            int target = targetProgress(color, progress, steps);
+            if (target != IN_BASE && canOccupy(color, target, pawnIndex)) {
                 available.add(pawnIndex);
             }
         }
@@ -61,56 +115,110 @@ public class Board {
 
     void deployPawn(Game.Turn color, int pawnIndex) {
         checkPawnIndex(pawnIndex);
-        if (getPawnPosition(color, pawnIndex) != -1) {
+        if (getPawnProgress(color, pawnIndex) != IN_BASE) {
             throw new IllegalStateException("Pawn is already on the board");
         }
-        int startPosition = startPosition(color);
-        if (!canOccupy(startPosition, color, -1)) {
+        if (!canOccupy(color, 0, -1)) {
             throw new IllegalStateException("Your pawn already occupies the starting space");
         }
 
-        occupy(color, pawnIndex, startPosition);
+        place(color, pawnIndex, 0);
     }
 
     void movePawn(Game.Turn color, int pawnIndex, int steps) {
         checkPawnIndex(pawnIndex);
-        if (steps < 1 || steps > 6) {
-            throw new IllegalArgumentException("Dice roll must be between 1 and 6");
-        }
+        checkSteps(steps);
 
-        int position = getPawnPosition(color, pawnIndex);
-        if (position == -1) {
+        int progress = getPawnProgress(color, pawnIndex);
+        if (progress == IN_BASE) {
             throw new IllegalStateException("Pawn must be deployed before it can move");
         }
-        int destination = resolveDestination((position + steps) % TRACK_SIZE);
-        if (!canOccupy(destination, color, pawnIndex)) {
+        int target = targetProgress(color, progress, steps);
+        if (target == IN_BASE) {
+            throw new IllegalStateException("Pawn cannot move past the end of its home");
+        }
+        if (!canOccupy(color, target, pawnIndex)) {
             throw new IllegalStateException("Your pawn already occupies the destination");
         }
 
-        boardSpaces[position] = new EmptySpace();
-        pawnPositions[color.ordinal()][pawnIndex] = -1;
-        occupy(color, pawnIndex, destination);
+        if (isOnTrack(progress)) {
+            boardSpaces[trackIndex(color, progress)] = new EmptySpace();
+        }
+        place(color, pawnIndex, target);
     }
 
-    private void occupy(Game.Turn color, int pawnIndex, int destination) {
-        Token destinationToken = boardSpaces[destination];
-        if (destinationToken instanceof Player capturedPawn) {
-            pawnPositions[capturedPawn.getColor().ordinal()][capturedPawn.getPawnIndex()] = -1;
+    /** Test/setup helper: puts a pawn directly at the given progress. */
+    void placePawn(Game.Turn color, int pawnIndex, int progress) {
+        checkPawnIndex(pawnIndex);
+        int current = getPawnProgress(color, pawnIndex);
+        if (isOnTrack(current)) {
+            boardSpaces[trackIndex(color, current)] = new EmptySpace();
+        }
+        pawnProgress[color.ordinal()][pawnIndex] = IN_BASE;
+        if (progress != IN_BASE) {
+            place(color, pawnIndex, progress);
+        }
+    }
+
+    /**
+     * Progress after moving {@code steps} from {@code progress}, including special
+     * squares, or {@link #IN_BASE} when the move would overshoot home.
+     */
+    private int targetProgress(Game.Turn color, int progress, int steps) {
+        int raw = progress + steps;
+        if (raw > FINAL_PROGRESS) {
+            return IN_BASE;
+        }
+        if (!isOnTrack(raw)) {
+            return raw;
         }
 
-        Player pawn = pawnsByColor.get(color).get(pawnIndex);
-        boardSpaces[destination] = pawn;
-        pawnPositions[color.ordinal()][pawnIndex] = destination;
+        int rawTrack = trackIndex(color, raw);
+        int resolvedTrack = resolveDestination(rawTrack);
+        int delta = Math.floorMod(resolvedTrack - rawTrack + TRACK_SIZE / 2, TRACK_SIZE)
+                - TRACK_SIZE / 2;
+        int resolved = raw + delta;
+        // A special square never carries a pawn past its own home entrance.
+        return isOnTrack(resolved) ? resolved : raw;
     }
 
-    private boolean canOccupy(int position, Game.Turn color, int movingPawnIndex) {
-        Token token = boardSpaces[position];
-        return !(token instanceof Player pawn
+    private void place(Game.Turn color, int pawnIndex, int progress) {
+        if (isOnTrack(progress)) {
+            int destination = trackIndex(color, progress);
+            if (boardSpaces[destination] instanceof Pawn capturedPawn) {
+                pawnProgress[capturedPawn.getColor().ordinal()][capturedPawn.getPawnIndex()] =
+                        IN_BASE;
+            }
+            boardSpaces[destination] = pawnsByColor.get(color).get(pawnIndex);
+        }
+        pawnProgress[color.ordinal()][pawnIndex] = progress;
+    }
+
+    private boolean canOccupy(Game.Turn color, int progress, int movingPawnIndex) {
+        if (!isOnTrack(progress)) {
+            for (int pawnIndex = 0; pawnIndex < PAWNS_PER_PLAYER; pawnIndex++) {
+                if (pawnIndex != movingPawnIndex
+                        && getPawnProgress(color, pawnIndex) == progress) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        Token token = boardSpaces[trackIndex(color, progress)];
+        return !(token instanceof Pawn pawn
                 && pawn.getColor() == color
                 && pawn.getPawnIndex() != movingPawnIndex);
     }
 
-    private static int startPosition(Game.Turn color) {
+    private static boolean isOnTrack(int progress) {
+        return progress >= 0 && progress <= LAST_TRACK_PROGRESS;
+    }
+
+    private static int trackIndex(Game.Turn color, int progress) {
+        return (startPosition(color) + progress) % TRACK_SIZE;
+    }
+
+    public static int startPosition(Game.Turn color) {
         return switch (color) {
             case Blue -> 0;
             case Yellow -> 13;
@@ -142,12 +250,18 @@ public class Board {
             boardSpaces[index] = new EmptySpace();
         }
         for (Game.Turn color : Game.Turn.values()) {
-            List<Player> pawns = new ArrayList<>(PAWNS_PER_PLAYER);
+            List<Pawn> pawns = new ArrayList<>(PAWNS_PER_PLAYER);
             for (int pawnIndex = 0; pawnIndex < PAWNS_PER_PLAYER; pawnIndex++) {
-                pawns.add(new Player(color, pawnIndex));
-                pawnPositions[color.ordinal()][pawnIndex] = -1;
+                pawns.add(new Pawn(color, pawnIndex));
+                pawnProgress[color.ordinal()][pawnIndex] = IN_BASE;
             }
             pawnsByColor.put(color, List.copyOf(pawns));
+        }
+    }
+
+    private static void checkSteps(int steps) {
+        if (steps < 1 || steps > 6) {
+            throw new IllegalArgumentException("Dice roll must be between 1 and 6");
         }
     }
 

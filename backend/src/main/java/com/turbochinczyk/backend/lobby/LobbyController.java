@@ -3,6 +3,7 @@ package com.turbochinczyk.backend.lobby;
 import com.turbochinczyk.backend.Lobby;
 import com.turbochinczyk.backend.database.AuthService;
 import com.turbochinczyk.backend.database.UserSessionDto;
+import com.turbochinczyk.backend.game.GameService;
 import com.turbochinczyk.backend.websocket.LobbyConnectionManager;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,14 +27,17 @@ public class LobbyController {
     private final LobbyService lobbyService;
     private final AuthService authService;
     private final LobbyConnectionManager connectionManager;
+    private final GameService gameService;
 
     public LobbyController(
             LobbyService lobbyService,
             AuthService authService,
-            LobbyConnectionManager connectionManager) {
+            LobbyConnectionManager connectionManager,
+            GameService gameService) {
         this.lobbyService = lobbyService;
         this.authService = authService;
         this.connectionManager = connectionManager;
+        this.gameService = gameService;
     }
 
     @GetMapping
@@ -103,6 +107,7 @@ public class LobbyController {
             Lobby lobby = lobbyService.getLobby(lobbyId);
             lobbyService.leaveLobby(lobbyId, user.getUserId());
             if (lobby.getPlayerCount() == 0) {
+                gameService.lobbyClosed(lobbyId);
                 connectionManager.closeLobby(
                         lobbyId,
                         new CloseStatus(4004, "Lobby is empty"));
@@ -112,6 +117,7 @@ public class LobbyController {
                         new com.turbochinczyk.backend.message.LobbySnapshotMessage(
                                 lobby.snapshot(
                                         connectionManager.connectedUserIds(lobbyId))));
+                gameService.publish(lobby);
             }
         } catch (LobbyService.LobbyNotFoundException exception) {
             throw new ResponseStatusException(
@@ -131,6 +137,7 @@ public class LobbyController {
         UserSessionDto user = requireUser(httpRequest);
         try {
             lobbyService.deleteLobby(lobbyId, user.getUserId());
+            gameService.lobbyClosed(lobbyId);
             connectionManager.closeLobby(
                     lobbyId,
                     new CloseStatus(4004, "Lobby was deleted"));
@@ -175,25 +182,6 @@ public class LobbyController {
                     lobbyId,
                     user.getUserId(),
                     request.ready());
-        } catch (LobbyService.LobbyNotFoundException exception) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Lobby does not exist");
-        } catch (IllegalStateException exception) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    exception.getMessage(),
-                    exception);
-        }
-    }
-
-    @PostMapping("/{lobbyId}/finish")
-    public Lobby.LobbySnapshot finishGame(
-            @PathVariable int lobbyId,
-            HttpServletRequest httpRequest) {
-        UserSessionDto user = requireUser(httpRequest);
-        try {
-            return lobbyService.finishGame(lobbyId, user.getUserId());
         } catch (LobbyService.LobbyNotFoundException exception) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,

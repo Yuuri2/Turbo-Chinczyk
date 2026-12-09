@@ -12,6 +12,8 @@ import tools.jackson.databind.ObjectMapper;
 import java.util.HashMap;
 import java.util.Map;
 
+import com.turbochinczyk.backend.game.GameService;
+
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -26,13 +28,15 @@ class GameWebSocketHandlerTest {
         LobbyWebSocketService webSocketService =
                 new LobbyWebSocketService(
                         new LobbyService(lobbyManager),
-                        connectionManager);
+                        connectionManager,
+                        mock(GameService.class));
         GameWebSocketHandler handler =
                 new GameWebSocketHandler(
                         webSocketService,
                         new LobbyCommandDispatcher(
                                 new LobbyService(lobbyManager),
-                                connectionManager),
+                                connectionManager,
+                                mock(GameService.class)),
                         new ObjectMapper());
         WebSocketSession session = sessionWithAttributes(
                 999,
@@ -52,14 +56,16 @@ class GameWebSocketHandlerTest {
         LobbyWebSocketService webSocketService =
                 new LobbyWebSocketService(
                         new LobbyService(lobbyManager),
-                        connectionManager);
+                        connectionManager,
+                        mock(GameService.class));
         WebSocketSession session = sessionWithAttributes(lobby.getLobbyId(), null);
         GameWebSocketHandler handler =
                 new GameWebSocketHandler(
                         webSocketService,
                         new LobbyCommandDispatcher(
                                 new LobbyService(lobbyManager),
-                                connectionManager),
+                                connectionManager,
+                                mock(GameService.class)),
                         new ObjectMapper());
 
         handler.afterConnectionEstablished(session);

@@ -23,7 +23,8 @@ class LobbyControllerTest {
         LobbyController controller = new LobbyController(
                 mock(LobbyService.class),
                 mock(AuthService.class),
-                mock(LobbyConnectionManager.class));
+                mock(LobbyConnectionManager.class),
+                mock(com.turbochinczyk.backend.game.GameService.class));
 
         MockHttpServletRequest request = new MockHttpServletRequest();
 
@@ -43,7 +44,8 @@ class LobbyControllerTest {
         LobbyController controller = new LobbyController(
                 service,
                 authService,
-                mock(LobbyConnectionManager.class));
+                mock(LobbyConnectionManager.class),
+                mock(com.turbochinczyk.backend.game.GameService.class));
         UserSessionDto user = new UserSessionDto(7, "Alice");
         Lobby.LobbySnapshot snapshot = new Lobby.LobbySnapshot(
                 1,
@@ -79,7 +81,8 @@ class LobbyControllerTest {
                 new LobbyController(
                         mock(LobbyService.class),
                         mock(AuthService.class),
-                        mock(LobbyConnectionManager.class));
+                        mock(LobbyConnectionManager.class),
+                mock(com.turbochinczyk.backend.game.GameService.class));
 
         assertEquals(List.of(), controller.listLobbies());
     }

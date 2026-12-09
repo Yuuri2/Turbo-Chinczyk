@@ -63,7 +63,3 @@ AS $$
   ORDER BY u.wins DESC, u.losses ASC, u.name ASC
   LIMIT GREATEST(limit_count, 1);
 $$;
-
--- NIE ZAPOMNIEC USUNAC
-INSERT into users (name, password)
-values ('admin', 'admin');

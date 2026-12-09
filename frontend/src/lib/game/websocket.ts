@@ -2,13 +2,21 @@ import { get, writable } from "svelte/store";
 import type {
     LobbySnapshot,
     LobbyMessage,
-    SetReadyCommand,
-    StartGameCommand,
-    CommandAcknowledgedMessage
+    ClientCommand,
+    CommandAcknowledgedMessage,
+    GameState
 } from "./message";
+
+const ERROR_MESSAGES: Record<string, string> = {
+    NOT_YOUR_TURN: "To nie twoja tura",
+    GAME_RULE_VIOLATION: "Niedozwolony ruch",
+    MALFORMED_MESSAGE: "Niepoprawna wiadomość",
+    UNSUPPORTED_COMMAND: "Nieobsługiwana komenda"
+};
 
 export const socket = writable<WebSocket | null>(null);
 export const lobby = writable<LobbySnapshot | null>(null);
+export const game = writable<GameState | null>(null);
 export const lastCommandError = writable<string | null>(null);
 export const connectionStatus = writable<
     "disconnected" | "connecting" | "connected"
@@ -65,6 +73,7 @@ export function disconnect() {
     connectionStatus.set("disconnected");
     pendingCommands.set(new Set());
     lobby.set(null);
+    game.set(null);
 }
 
 export function setReady(ready: boolean): string | null {
@@ -82,9 +91,22 @@ export function startGame(): string | null {
     });
 }
 
-function sendCommand(
-    command: SetReadyCommand | StartGameCommand
-): string | null {
+export function rollDice(): string | null {
+    return sendCommand({
+        type: "ROLL_DICE",
+        requestId: crypto.randomUUID()
+    });
+}
+
+export function playPawn(pawnIndex: number): string | null {
+    return sendCommand({
+        type: "PLAY_PAWN",
+        requestId: crypto.randomUUID(),
+        pawnIndex
+    });
+}
+
+function sendCommand(command: ClientCommand): string | null {
     const activeSocket = get(socket);
 
     if (!activeSocket || activeSocket.readyState !== WebSocket.OPEN) {
@@ -99,16 +121,13 @@ function sendCommand(
 }
 
 function handleMessage(message: LobbyMessage) {
+    if (message.type === "GAME_SNAPSHOT") {
+        game.set({ game: message.game, seats: message.seats });
+        return;
+    }
+
     if (message.type === "LOBBY_SNAPSHOT") {
-        lobby.set({
-            lobbyId: message.lobbyId,
-            name: message.name,
-            hostId: message.hostId,
-            status: message.status,
-            maxPlayers: message.maxPlayers,
-            passwordProtected: message.passwordProtected,
-            players: message.players
-        });
+        lobby.set(message.lobby);
         lastCommandError.set(null);
         return;
     }
@@ -187,7 +206,10 @@ function handleMessage(message: LobbyMessage) {
                 return next;
             });
         }
-        lastCommandError.set(message.message);
+        lastCommandError.set(
+            message.code === "NOT_YOUR_TURN"
+                ? ERROR_MESSAGES.NOT_YOUR_TURN
+                : message.message || ERROR_MESSAGES[message.code] || "Komenda odrzucona");
         return;
     }
 

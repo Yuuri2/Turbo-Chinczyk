@@ -2,6 +2,8 @@ package com.turbochinczyk.backend;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -81,22 +83,30 @@ class LobbyTest {
     }
 
     @Test
-    void hostCanStartAndFinishGame() {
+    void hostCanStartGameWithTwoReadyPlayers() {
+        Lobby lobby = twoReadyPlayers();
+
+        lobby.startGame(1);
+
+        assertEquals(Lobby.LobbyStatus.PLAYING, lobby.getStatus());
+        Lobby.GameState state = lobby.gameState().orElseThrow();
+        assertEquals(List.of(Game.Turn.Blue, Game.Turn.Green), state.game().colors());
+        assertEquals(1, state.seats().get(0).userId());
+        assertEquals(Game.Turn.Blue, state.seats().get(0).color());
+    }
+
+    @Test
+    void gameNeedsAtLeastTwoPlayers() {
         Lobby lobby = new Lobby(1, "Test lobby", 1, null, 4);
         lobby.addMember(1, "Alice");
         lobby.setPlayerReady(1, true);
 
-        lobby.startGame(1);
-        assertEquals(Lobby.LobbyStatus.PLAYING, lobby.getStatus());
-
-        lobby.finishGame(1);
-        assertEquals(Lobby.LobbyStatus.FINISHED, lobby.getStatus());
+        assertThrows(IllegalStateException.class, () -> lobby.startGame(1));
     }
 
     @Test
     void nonHostCannotStartGame() {
-        Lobby lobby = new Lobby(1, "Test lobby", 1, null, 4);
-        lobby.addMember(1, "Alice");
+        Lobby lobby = twoReadyPlayers();
 
         assertThrows(
                 IllegalStateException.class,
@@ -104,15 +114,41 @@ class LobbyTest {
     }
 
     @Test
-    void nonHostCannotFinishGame() {
-        Lobby lobby = new Lobby(1, "Test lobby", 1, null, 4);
-        lobby.addMember(1, "Alice");
-        lobby.setPlayerReady(1, true);
+    void onlyThePlayerOnTurnCanRoll() {
+        Lobby lobby = twoReadyPlayers();
+        lobby.startGame(1);
+        int onTurn = lobby.userOnTurn().orElseThrow();
+        int other = onTurn == 1 ? 2 : 1;
+
+        assertThrows(Lobby.NotYourTurnException.class, () -> lobby.rollDice(other));
+        lobby.rollDice(onTurn);
+    }
+
+    @Test
+    void leavingDuringGameForfeitsAndFinishesTwoPlayerGameOnce() {
+        Lobby lobby = twoReadyPlayers();
         lobby.startGame(1);
 
-        assertThrows(
-                IllegalStateException.class,
-                () -> lobby.finishGame(2));
+        lobby.removeMember(2);
+
+        assertEquals(Lobby.LobbyStatus.FINISHED, lobby.getStatus());
+        assertEquals(List.of(1, 2), lobby.takeResults().orElseThrow());
+        assertTrue(lobby.takeResults().isEmpty());
+    }
+
+    @Test
+    void lobbyCapacityIsLimitedToFour() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new Lobby(1, "Test lobby", 1, null, 5));
+    }
+
+    private static Lobby twoReadyPlayers() {
+        Lobby lobby = new Lobby(1, "Test lobby", 1, null, 4);
+        lobby.addMember(1, "Alice");
+        lobby.addMember(2, "Bob");
+        lobby.setPlayerReady(1, true);
+        lobby.setPlayerReady(2, true);
+        return lobby;
     }
 
     @Test

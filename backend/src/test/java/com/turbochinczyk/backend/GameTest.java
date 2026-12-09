@@ -25,9 +25,12 @@ class GameTest {
     }
 
     @Test
-    void nonSixSkipsTurnWhenNoPawnCanMove() {
+    void nonSixSkipsTurnAfterThreeFailedRollsWithoutPawnsOnTrack() {
         Game game = new Game(Game.Turn.Blue);
 
+        game.handleRoll(3);
+        game.handleRoll(2);
+        assertEquals(Game.Turn.Blue, game.getTurn());
         game.handleRoll(3);
 
         assertEquals(Game.Turn.Yellow, game.getTurn());

@@ -2,6 +2,7 @@ package com.turbochinczyk.backend.websocket;
 
 import com.turbochinczyk.backend.Lobby;
 import com.turbochinczyk.backend.database.UserSessionDto;
+import com.turbochinczyk.backend.game.GameService;
 import com.turbochinczyk.backend.lobby.LobbyService;
 import com.turbochinczyk.backend.message.PlayerDisconnectedMessage;
 import com.turbochinczyk.backend.message.PlayerReconnectedMessage;
@@ -14,12 +15,15 @@ import java.io.IOException;
 public class LobbyWebSocketService {
     private final LobbyService lobbyService;
     private final LobbyConnectionManager connectionManager;
+    private final GameService gameService;
 
     public LobbyWebSocketService(
             LobbyService lobbyService,
-            LobbyConnectionManager connectionManager) {
+            LobbyConnectionManager connectionManager,
+            GameService gameService) {
         this.lobbyService = lobbyService;
         this.connectionManager = connectionManager;
+        this.gameService = gameService;
     }
 
     public void connect(
@@ -31,13 +35,16 @@ public class LobbyWebSocketService {
             throw new LobbyService.LobbyMemberNotFoundException();
         }
 
-        connectionManager.register(lobbyId, user.getUserId(), session);
+        WebSocketSession safeSession =
+                connectionManager.register(lobbyId, user.getUserId(), session);
         connectionManager.broadcast(
                 lobbyId,
                 new PlayerReconnectedMessage(
                         user.getUserId(),
                         user.getUsername()));
-        connectionManager.sendSnapshot(lobby, session);
+        connectionManager.sendSnapshot(lobby, safeSession);
+        gameService.sendState(lobby, safeSession);
+        gameService.connectionChanged(lobby);
     }
 
     public void disconnect(
@@ -56,6 +63,7 @@ public class LobbyWebSocketService {
                                 new PlayerDisconnectedMessage(
                                         user.getUserId(),
                                         member.getUsername())));
+                gameService.connectionChanged(lobby);
             }
         } catch (LobbyService.LobbyNotFoundException exception) {
             // The lobby was already deleted.

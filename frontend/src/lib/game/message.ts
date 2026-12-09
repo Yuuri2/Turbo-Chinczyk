@@ -19,13 +19,7 @@ export interface LobbySnapshot {
 
 export interface LobbySnapshotMessage {
     type: "LOBBY_SNAPSHOT";
-    lobbyId: number;
-    name: string;
-    hostId: number;
-    status: LobbyStatus;
-    maxPlayers: number;
-    passwordProtected: boolean;
-    players: LobbyPlayer[];
+    lobby: LobbySnapshot;
 }
 
 export interface PlayerJoinedMessage {
@@ -73,7 +67,42 @@ export interface CommandRejectedMessage {
     message: string;
 }
 
+export type PlayerColor = "Blue" | "Yellow" | "Green" | "Red";
+export type GameStatus = "PLAYING" | "FINISHED";
+
+export interface Seat {
+    color: PlayerColor;
+    userId: number;
+    username: string;
+}
+
+/** Pawn progress: -1 base, 0..51 track (from own start), 52..55 home. */
+export interface GameSnapshot {
+    status: GameStatus;
+    colors: PlayerColor[];
+    turn: PlayerColor;
+    diceRoll: number | null;
+    lastRoll: number | null;
+    lastRollColor: PlayerColor | null;
+    availablePawns: number[];
+    pawns: Partial<Record<PlayerColor, number[]>>;
+    finished: PlayerColor[];
+    forfeited: PlayerColor[];
+    ranking: PlayerColor[];
+    version: number;
+}
+
+export interface GameState {
+    game: GameSnapshot;
+    seats: Seat[];
+}
+
+export interface GameSnapshotMessage extends GameState {
+    type: "GAME_SNAPSHOT";
+}
+
 export type LobbyMessage =
+    | GameSnapshotMessage
     | LobbySnapshotMessage
     | PlayerJoinedMessage
     | PlayerReconnectedMessage
@@ -93,3 +122,20 @@ export interface StartGameCommand {
     type: "START_GAME";
     requestId: string;
 }
+
+export interface RollDiceCommand {
+    type: "ROLL_DICE";
+    requestId: string;
+}
+
+export interface PlayPawnCommand {
+    type: "PLAY_PAWN";
+    requestId: string;
+    pawnIndex: number;
+}
+
+export type ClientCommand =
+    | SetReadyCommand
+    | StartGameCommand
+    | RollDiceCommand
+    | PlayPawnCommand;

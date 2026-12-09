@@ -18,7 +18,10 @@ import com.fasterxml.jackson.annotation.JsonSubTypes;
     @JsonSubTypes.Type(value = CommandAcknowledgedMessage.class, name = "COMMAND_ACK"),
     @JsonSubTypes.Type(value = CommandRejectedMessage.class, name = "COMMAND_REJECTED"),
     @JsonSubTypes.Type(value = StartGameCommand.class, name = "START_GAME"),
-    @JsonSubTypes.Type(value = SetReadyCommand.class, name = "SET_READY")
+    @JsonSubTypes.Type(value = SetReadyCommand.class, name = "SET_READY"),
+    @JsonSubTypes.Type(value = RollDiceCommand.class, name = "ROLL_DICE"),
+    @JsonSubTypes.Type(value = PlayPawnCommand.class, name = "PLAY_PAWN"),
+    @JsonSubTypes.Type(value = GameSnapshotMessage.class, name = "GAME_SNAPSHOT")
 })
 public interface LobbyMessage {
 }

@@ -61,7 +61,8 @@ export function createLobby(
     fetchFunction: typeof fetch,
     session: string | undefined,
     name: string,
-    password: string | null
+    password: string | null,
+    maxPlayers = 4
 ): Promise<LobbySnapshot> {
     return backendRequest<LobbySnapshot>(
         fetchFunction,
@@ -73,7 +74,7 @@ export function createLobby(
             body: JSON.stringify({
                 name,
                 password,
-                maxPlayers: 4
+                maxPlayers
             })
         }
     );

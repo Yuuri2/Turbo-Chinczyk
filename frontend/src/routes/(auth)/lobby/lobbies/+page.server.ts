@@ -8,6 +8,8 @@ export const actions: Actions = {
         const formData = await request.formData();
         const name = formData.get("name")?.toString().trim() || null;
         const password = formData.get("password")?.toString().trim() || null;
+        const requestedPlayers = Number(formData.get("maxPlayers") ?? 4);
+        const maxPlayers = [2, 3, 4].includes(requestedPlayers) ? requestedPlayers : 4;
         const user = requireUser(locals);
 
         if(!name) {
@@ -22,7 +24,8 @@ export const actions: Actions = {
                 fetch,
                 cookies.get("session"),
                 name,
-                password);
+                password,
+                maxPlayers);
             
             throw redirect(303, `/lobby/${lobby.lobbyId}`);
         } catch(err) {
