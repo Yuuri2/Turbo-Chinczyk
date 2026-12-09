@@ -188,12 +188,21 @@ function handleMessage(message: LobbyMessage) {
     }
 
     if (message.type === "PLAYER_RECONNECTED") {
-        lobby.update((current) => current && {
-            ...current,
-            players: current.players.map((player) =>
-                player.userId === message.userId
-                    ? { ...player, online: true }
-                    : player)
+        lobby.update((current) => {
+            if (!current) return current;
+            const known = current.players.some((player) => player.userId === message.userId);
+            return {
+                ...current,
+                players: known
+                    ? current.players.map((player) =>
+                        player.userId === message.userId ? { ...player, online: true } : player)
+                    : [...current.players, {
+                        userId: message.userId,
+                        username: message.username,
+                        online: true,
+                        ready: false
+                    }]
+            };
         });
         return;
     }

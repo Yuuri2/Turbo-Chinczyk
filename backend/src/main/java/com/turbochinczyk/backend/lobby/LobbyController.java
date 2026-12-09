@@ -78,10 +78,16 @@ public class LobbyController {
             HttpServletRequest httpRequest) {
         UserSessionDto user = requireUser(httpRequest);
         try {
-            return lobbyService.joinLobby(
+            Lobby.LobbySnapshot snapshot = lobbyService.joinLobby(
                     lobbyId,
                     user,
                     request.password());
+            connectionManager.broadcast(
+                    lobbyId,
+                    new com.turbochinczyk.backend.message.LobbySnapshotMessage(
+                            lobbyService.getLobby(lobbyId).snapshot(
+                                    connectionManager.connectedUserIds(lobbyId))));
+            return snapshot;
         } catch (LobbyService.LobbyNotFoundException exception) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,

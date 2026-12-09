@@ -90,6 +90,8 @@ export interface GameSnapshot {
     forfeited: PlayerColor[];
     ranking: PlayerColor[];
     version: number;
+    /** Increments on every dice roll (drives the dice animation). */
+    rollNumber: number;
 }
 
 export interface GameState {

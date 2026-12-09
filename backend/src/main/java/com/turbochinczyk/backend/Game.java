@@ -46,6 +46,7 @@ public class Game {
     private int failedRolls;
     private Status status = Status.PLAYING;
     private long version;
+    private long rollNumber;
 
     public Game() {
         this(Turn.random());
@@ -96,6 +97,7 @@ public class Game {
         }
 
         version++;
+        rollNumber++;
         lastRoll = roll;
         lastRollColor = turn;
 
@@ -244,7 +246,8 @@ public class Game {
                 List.copyOf(finishedOrder),
                 List.copyOf(forfeited),
                 status == Status.FINISHED ? getRanking() : List.of(),
-                version);
+                version,
+                rollNumber);
     }
 
     private boolean isActive(Turn color) {
@@ -306,6 +309,7 @@ public class Game {
             List<Turn> finished,
             List<Turn> forfeited,
             List<Turn> ranking,
-            long version) {
+            long version,
+            long rollNumber) {
     }
 }

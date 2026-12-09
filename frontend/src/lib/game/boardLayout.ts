@@ -21,8 +21,13 @@ function segment(from: Cell, to: Cell): Cell[] {
     return cells;
 }
 
-/** Track index 0..51, clockwise, index 0 = Blue start. */
+/**
+ * Track index 0..51, clockwise, index 0 = Blue start. Each start sits on the arm's
+ * corner next to the yard, so the last cell of a lap is the arm's middle end cell
+ * and the pawn enters its home stretch in a straight line.
+ */
 export const TRACK: Cell[] = [
+    [0, 6],
     ...segment([1, 6], [5, 6]),
     ...segment([6, 5], [6, 0]),
     [7, 0],
@@ -34,8 +39,7 @@ export const TRACK: Cell[] = [
     [7, 14],
     ...segment([6, 14], [6, 9]),
     ...segment([5, 8], [0, 8]),
-    [0, 7],
-    [0, 6]
+    [0, 7]
 ];
 
 export const START_INDEX: Record<PlayerColor, number> = {

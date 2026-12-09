@@ -160,6 +160,7 @@ class GameRulesTest {
         assertEquals(List.of(Blue, Green), snapshot.colors());
         assertEquals(List.of(-1, -1, 0, -1), snapshot.pawns().get(Blue));
         assertEquals(6, snapshot.lastRoll());
+        assertEquals(1, snapshot.rollNumber());
         assertFalse(snapshot.pawns().containsKey(Yellow));
     }
 

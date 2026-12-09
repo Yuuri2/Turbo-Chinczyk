@@ -4,6 +4,7 @@ import com.turbochinczyk.backend.Lobby;
 import com.turbochinczyk.backend.database.UserSessionDto;
 import com.turbochinczyk.backend.game.GameService;
 import com.turbochinczyk.backend.lobby.LobbyService;
+import com.turbochinczyk.backend.message.LobbySnapshotMessage;
 import com.turbochinczyk.backend.message.PlayerDisconnectedMessage;
 import com.turbochinczyk.backend.message.PlayerReconnectedMessage;
 import org.springframework.stereotype.Service;
@@ -42,7 +43,11 @@ public class LobbyWebSocketService {
                 new PlayerReconnectedMessage(
                         user.getUserId(),
                         user.getUsername()));
-        connectionManager.sendSnapshot(lobby, safeSession);
+        // Everyone gets the full snapshot: a member who joined over REST is new to the others.
+        connectionManager.broadcast(
+                lobbyId,
+                new LobbySnapshotMessage(
+                        lobby.snapshot(connectionManager.connectedUserIds(lobbyId))));
         gameService.sendState(lobby, safeSession);
         gameService.connectionChanged(lobby);
     }

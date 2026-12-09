@@ -82,23 +82,27 @@ export const actions: Actions = {
         
         throw redirect(303, `/lobby/${lobbyId}`);
     },
-    leave: async ({ params, locals, cookies, fetch }) => {
+    leave: async ({ request, params, locals, cookies, fetch }) => {
         requireUser(locals);
+        const formData = await request.formData();
+        const target = formData.get("redirectTo") === "/leaderboard"
+            ? "/leaderboard"
+            : "/lobby/lobbies";
         const lobbyId = Number(params.lobbyId);
         if (Number.isNaN(lobbyId) || lobbyId <= 0) {
-            throw redirect(303, "/lobby/lobbies");
+            throw redirect(303, target);
         }
 
         try {
             await leaveLobby(fetch, cookies.get("session"), lobbyId);
         } catch (error) {
             if (error instanceof LobbyApiError && error.status === 404) {
-                throw redirect(303, "/lobby/lobbies");
+                throw redirect(303, target);
             }
             throw error;
         }
 
-        throw redirect(303, "/lobby/lobbies");
+        throw redirect(303, target);
     },
     delete: async ({ params, locals, cookies, fetch }) => {
         requireUser(locals);

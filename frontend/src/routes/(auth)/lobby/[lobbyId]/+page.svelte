@@ -122,6 +122,7 @@
                     <div class="dice-row">
                         <Dice
                             value={$game.game.diceRoll ?? $game.game.lastRoll}
+                            rollKey={$game.game.rollNumber}
                             color={$game.game.lastRollColor ? COLOR_HEX[$game.game.lastRollColor] : "#333"}
                         />
                         <button class="primary" onclick={() => rollDice()} disabled={!canRoll}>Rzuć kostką</button>
@@ -133,6 +134,16 @@
                     {/if}
                 {:else}
                     <GameOver state={$game} myUserId={data.user.id} />
+                    <div class="actions after-game">
+                        <form action="?/leave" method="POST" use:enhance onsubmit={() => disconnect()}>
+                            <input type="hidden" name="redirectTo" value="/lobby/lobbies" />
+                            <button type="submit" class="primary">Lista lobby</button>
+                        </form>
+                        <form action="?/leave" method="POST" use:enhance onsubmit={() => disconnect()}>
+                            <input type="hidden" name="redirectTo" value="/leaderboard" />
+                            <button type="submit">Ranking</button>
+                        </form>
+                    </div>
                 {/if}
 
                 <h3>Gracze</h3>
@@ -159,10 +170,11 @@
         <p>Ładowanie gry…</p>
     {/if}
 
+    {#if current.status !== "FINISHED"}
     <div class="actions bottom">
         <form action="?/leave" method="POST" use:enhance onsubmit={confirmLeave}>
             <button type="submit" disabled={leaving}>
-                {leaving ? "Wychodzenie…" : current.status === "FINISHED" ? "Wróć do listy lobby" : "Opuść lobby"}
+                {leaving ? "Wychodzenie…" : "Opuść lobby"}
             </button>
         </form>
         {#if isHost && current.status !== "PLAYING"}
@@ -171,6 +183,7 @@
             </form>
         {/if}
     </div>
+    {/if}
 </main>
 
 <style>
@@ -251,6 +264,9 @@
     }
     .bottom {
         margin-top: 1.5rem;
+    }
+    .after-game {
+        margin-top: 1rem;
     }
     .hint {
         color: #666;

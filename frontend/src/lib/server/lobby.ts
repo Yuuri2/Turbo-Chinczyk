@@ -39,11 +39,13 @@ async function backendRequest<T>(
         throw new LobbyApiError(response.status, await response.text());
     }
 
-    if (response.status === 204) {
+    // void endpoints (leave, delete) answer 200 with an empty body
+    const body = await response.text();
+    if (!body) {
         return undefined as T;
     }
 
-    return response.json() as Promise<T>;
+    return JSON.parse(body) as T;
 }
 
 export function listLobbies(
